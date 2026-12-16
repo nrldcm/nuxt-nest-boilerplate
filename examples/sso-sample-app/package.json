@@ -1,0 +1,8 @@
+{
+  "name": "sso-sample-app",
+  "private": true,
+  "type": "module",
+  "description": "A sample app that signs in through the core's single sign-on. No dependencies.",
+  "engines": { "node": ">=26.0.0" },
+  "scripts": { "start": "node server.mjs", "test": "node --test test/" }
+}

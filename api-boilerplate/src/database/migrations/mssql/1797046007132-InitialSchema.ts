@@ -1,0 +1,101 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class InitialSchema1797046007132 implements MigrationInterface {
+  name = 'InitialSchema1797046007132';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`CREATE TABLE "audit_logs" ("id" varchar(36) NOT NULL, "request_id" nvarchar(64) NOT NULL, "method" nvarchar(10) NOT NULL, "path" nvarchar(1000) NOT NULL, "route" nvarchar(255), "status_code" int NOT NULL, "duration_ms" int NOT NULL, "ip" nvarchar(64) NOT NULL, "user_id" varchar(36), "user_agent" nvarchar(512), "origin" nvarchar(255), "referer" nvarchar(1000), "request_bytes" int, "response_bytes" int, "query" nvarchar(MAX), "headers" nvarchar(MAX), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_1bb179d048bbc581caa3b013439" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_request_id" ON "audit_logs" ("request_id") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_ip_created" ON "audit_logs" ("ip", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_route_created" ON "audit_logs" ("route", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_status_created" ON "audit_logs" ("status_code", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_user_created" ON "audit_logs" ("user_id", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_logs_created_at" ON "audit_logs" ("created_at") `);
+    await queryRunner.query(`CREATE TABLE "audit_trail" ("id" varchar(36) NOT NULL, "actor_id" varchar(36), "action" nvarchar(100) NOT NULL, "resource_type" nvarchar(50), "resource_id" nvarchar(100), "outcome" nvarchar(20) NOT NULL, "ip" nvarchar(64), "user_agent" nvarchar(255), "request_id" nvarchar(64), "details" nvarchar(MAX), "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_aed6aec9fceadf3ada865e32fe7" DEFAULT getdate(), CONSTRAINT "PK_91aade8e45ada93f7dc98ca7ced" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_audit_trail_request_id" ON "audit_trail" ("request_id") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_trail_resource" ON "audit_trail" ("resource_type", "resource_id", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_trail_action_created" ON "audit_trail" ("action", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_trail_actor_created" ON "audit_trail" ("actor_id", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_audit_trail_created_at" ON "audit_trail" ("created_at") `);
+    await queryRunner.query(`CREATE TABLE "refresh_tokens" ("id" varchar(128) NOT NULL, "family_id" nvarchar(128) NOT NULL, "user_id" nvarchar(64) NOT NULL, "created_at" datetime2(3) NOT NULL, "expires_at" datetime2(3) NOT NULL, "family_expires_at" datetime2(3) NOT NULL, "used_at" datetime2(3), "claims" nvarchar(MAX), CONSTRAINT "PK_7d8bee0204106019488c4c50ffa" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_refresh_tokens_family_expires_at" ON "refresh_tokens" ("family_expires_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_refresh_tokens_user_id" ON "refresh_tokens" ("user_id") `);
+    await queryRunner.query(`CREATE INDEX "ix_refresh_tokens_family_id" ON "refresh_tokens" ("family_id") `);
+    await queryRunner.query(`CREATE TABLE "refresh_token_revocations" ("family_id" varchar(128) NOT NULL, "user_id" nvarchar(64) NOT NULL, "revoked_at" datetime2(3) NOT NULL, "expires_at" datetime2(3) NOT NULL, CONSTRAINT "PK_cee118a8922d3cb9e01db2e402d" PRIMARY KEY ("family_id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_refresh_token_revocations_expires_at" ON "refresh_token_revocations" ("expires_at") `);
+    await queryRunner.query(`CREATE TABLE "mfa_totp" ("user_id" varchar(64) NOT NULL, "secret" nvarchar(1024) NOT NULL, "confirmed" bit NOT NULL, "pending_secret" nvarchar(1024), "last_used_step" int, CONSTRAINT "PK_33e55535b96c5ee98c7d8ac47a1" PRIMARY KEY ("user_id"))`);
+    await queryRunner.query(`CREATE TABLE "mfa_recovery_codes" ("id" varchar(36) NOT NULL, "user_id" nvarchar(64) NOT NULL, "hash" nvarchar(255) NOT NULL, CONSTRAINT "PK_0076416b1b84361afc3371ba121" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_mfa_recovery_codes_user_hash" ON "mfa_recovery_codes" ("user_id", "hash") `);
+    await queryRunner.query(`CREATE TABLE "mfa_failures" ("id" varchar(36) NOT NULL, "user_id" nvarchar(64) NOT NULL, "at" datetime2(3) NOT NULL, CONSTRAINT "PK_8632655ee5490ea90e7cb81e956" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_mfa_failures_user_at" ON "mfa_failures" ("user_id", "at") `);
+    await queryRunner.query(`CREATE TABLE "policies" ("id" varchar(36) NOT NULL, "name" nvarchar(100) NOT NULL, "description" nvarchar(500), "effect" nvarchar(10) NOT NULL, "actions" nvarchar(MAX) NOT NULL, "condition" nvarchar(MAX), "fields" nvarchar(MAX), "enabled" bit NOT NULL CONSTRAINT "DF_e4e4241e5f7a207455dc78b70de" DEFAULT 1, "is_system" bit NOT NULL CONSTRAINT "DF_30d0e52e0a6ba24a18cc00689b5" DEFAULT 0, "created_by_id" varchar(36), "updated_by_id" varchar(36), "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_2add11390f7fbc304be3121fdd5" DEFAULT getdate(), "updated_at" datetime2(3) NOT NULL CONSTRAINT "DF_71cbe106e4cf372d9f5da51ceec" DEFAULT getdate(), "row_version" int NOT NULL, CONSTRAINT "PK_603e09f183df0108d8695c57e28" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_policies_name" ON "policies" ("name") `);
+    await queryRunner.query(`CREATE TABLE "permissions" ("id" varchar(36) NOT NULL, "code" nvarchar(100) NOT NULL, "description" nvarchar(255) NOT NULL, "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_337088ff813c697c964f49f58fd" DEFAULT getdate(), CONSTRAINT "PK_920331560282b8bd21bb02290df" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_permissions_code" ON "permissions" ("code") `);
+    await queryRunner.query(`CREATE TABLE "roles" ("id" varchar(36) NOT NULL, "name" nvarchar(64) NOT NULL, "description" nvarchar(255), "level" int NOT NULL, "is_system" bit NOT NULL CONSTRAINT "DF_2a3edd7bc16920c3287331ea42e" DEFAULT 0, "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_e5a52fc6f7a8dae64f645b09146" DEFAULT getdate(), "updated_at" datetime2(3) NOT NULL CONSTRAINT "DF_8651ace7d160b9cf59cd0e0e2ef" DEFAULT getdate(), "row_version" int NOT NULL, CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_roles_name" ON "roles" ("name") `);
+    await queryRunner.query(`CREATE TABLE "role_permissions" ("id" varchar(36) NOT NULL, "role_id" varchar(36) NOT NULL, "permission_id" varchar(36) NOT NULL, "condition" nvarchar(MAX), "fields" nvarchar(MAX), CONSTRAINT "PK_84059017c90bfcb701b8fa42297" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_role_permissions_role_permission" ON "role_permissions" ("role_id", "permission_id") `);
+    await queryRunner.query(`CREATE TABLE "users" ("id" varchar(36) NOT NULL, "email" nvarchar(320) NOT NULL, "password_hash" nvarchar(255) NOT NULL, "first_name" nvarchar(100) NOT NULL, "last_name" nvarchar(100) NOT NULL, "department" nvarchar(100), "status" nvarchar(20) NOT NULL, "failed_login_count" int NOT NULL CONSTRAINT "DF_f2b0d6986e14757a2ad4c630b6e" DEFAULT 0, "locked_until" datetime2(3), "last_login_at" datetime2(3), "password_changed_at" datetime2(3), "sessions_valid_after" datetime2(3), "created_by_id" varchar(36), "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_c9b5b525a96ddc2c5647d7f7fa5" DEFAULT getdate(), "updated_at" datetime2(3) NOT NULL CONSTRAINT "DF_6d596d799f9cb9dac6f7bf7c23c" DEFAULT getdate(), "deleted_at" datetime2(3), "row_version" int NOT NULL, CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_users_status_created" ON "users" ("status", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_users_last_name" ON "users" ("last_name") `);
+    await queryRunner.query(`CREATE INDEX "ix_users_created_at" ON "users" ("created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_users_department_created" ON "users" ("department", "created_at") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_users_email" ON "users" ("email") `);
+    await queryRunner.query(`CREATE TABLE "user_roles" ("user_id" varchar(36) NOT NULL, "role_id" varchar(36) NOT NULL, CONSTRAINT "PK_23ed6f04fe43066df08379fd034" PRIMARY KEY ("user_id", "role_id"))`);
+    await queryRunner.query(`CREATE INDEX "IDX_87b8888186ca9769c960e92687" ON "user_roles" ("user_id") `);
+    await queryRunner.query(`CREATE INDEX "IDX_b23c65e50a758245a33ee35fda" ON "user_roles" ("role_id") `);
+    await queryRunner.query(`ALTER TABLE "role_permissions" ADD CONSTRAINT "FK_178199805b901ccd220ab7740ec" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+    await queryRunner.query(`ALTER TABLE "role_permissions" ADD CONSTRAINT "FK_17022daf3f885f7d35423e9971e" FOREIGN KEY ("permission_id") REFERENCES "permissions"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+    await queryRunner.query(`ALTER TABLE "user_roles" ADD CONSTRAINT "FK_87b8888186ca9769c960e926870" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+    await queryRunner.query(`ALTER TABLE "user_roles" ADD CONSTRAINT "FK_b23c65e50a758245a33ee35fda1" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+  }
+
+  async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`ALTER TABLE "user_roles" DROP CONSTRAINT "FK_b23c65e50a758245a33ee35fda1"`);
+    await queryRunner.query(`ALTER TABLE "user_roles" DROP CONSTRAINT "FK_87b8888186ca9769c960e926870"`);
+    await queryRunner.query(`ALTER TABLE "role_permissions" DROP CONSTRAINT "FK_17022daf3f885f7d35423e9971e"`);
+    await queryRunner.query(`ALTER TABLE "role_permissions" DROP CONSTRAINT "FK_178199805b901ccd220ab7740ec"`);
+    await queryRunner.query(`DROP INDEX "IDX_b23c65e50a758245a33ee35fda" ON "user_roles"`);
+    await queryRunner.query(`DROP INDEX "IDX_87b8888186ca9769c960e92687" ON "user_roles"`);
+    await queryRunner.query(`DROP TABLE "user_roles"`);
+    await queryRunner.query(`DROP INDEX "uq_users_email" ON "users"`);
+    await queryRunner.query(`DROP INDEX "ix_users_department_created" ON "users"`);
+    await queryRunner.query(`DROP INDEX "ix_users_created_at" ON "users"`);
+    await queryRunner.query(`DROP INDEX "ix_users_last_name" ON "users"`);
+    await queryRunner.query(`DROP INDEX "ix_users_status_created" ON "users"`);
+    await queryRunner.query(`DROP TABLE "users"`);
+    await queryRunner.query(`DROP INDEX "uq_role_permissions_role_permission" ON "role_permissions"`);
+    await queryRunner.query(`DROP TABLE "role_permissions"`);
+    await queryRunner.query(`DROP INDEX "uq_roles_name" ON "roles"`);
+    await queryRunner.query(`DROP TABLE "roles"`);
+    await queryRunner.query(`DROP INDEX "uq_permissions_code" ON "permissions"`);
+    await queryRunner.query(`DROP TABLE "permissions"`);
+    await queryRunner.query(`DROP INDEX "uq_policies_name" ON "policies"`);
+    await queryRunner.query(`DROP TABLE "policies"`);
+    await queryRunner.query(`DROP INDEX "ix_mfa_failures_user_at" ON "mfa_failures"`);
+    await queryRunner.query(`DROP TABLE "mfa_failures"`);
+    await queryRunner.query(`DROP INDEX "uq_mfa_recovery_codes_user_hash" ON "mfa_recovery_codes"`);
+    await queryRunner.query(`DROP TABLE "mfa_recovery_codes"`);
+    await queryRunner.query(`DROP TABLE "mfa_totp"`);
+    await queryRunner.query(`DROP INDEX "ix_refresh_token_revocations_expires_at" ON "refresh_token_revocations"`);
+    await queryRunner.query(`DROP TABLE "refresh_token_revocations"`);
+    await queryRunner.query(`DROP INDEX "ix_refresh_tokens_family_id" ON "refresh_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_refresh_tokens_user_id" ON "refresh_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_refresh_tokens_family_expires_at" ON "refresh_tokens"`);
+    await queryRunner.query(`DROP TABLE "refresh_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_trail_created_at" ON "audit_trail"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_trail_actor_created" ON "audit_trail"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_trail_action_created" ON "audit_trail"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_trail_resource" ON "audit_trail"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_trail_request_id" ON "audit_trail"`);
+    await queryRunner.query(`DROP TABLE "audit_trail"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_created_at" ON "audit_logs"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_user_created" ON "audit_logs"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_status_created" ON "audit_logs"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_route_created" ON "audit_logs"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_ip_created" ON "audit_logs"`);
+    await queryRunner.query(`DROP INDEX "ix_audit_logs_request_id" ON "audit_logs"`);
+    await queryRunner.query(`DROP TABLE "audit_logs"`);
+  }
+}

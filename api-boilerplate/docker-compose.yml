@@ -1,0 +1,189 @@
+# Development databases. Ports are bound to 127.0.0.1 only and avoid the defaults
+# (5432/3306/1433) so they never clash with locally installed servers.
+#   docker compose up -d postgres            # DB_TYPE=postgres DB_PORT=55440
+#   docker compose --profile mysql up -d     # DB_TYPE=mysql    DB_PORT=33070
+#   docker compose --profile mssql up -d     # DB_TYPE=mssql    DB_PORT=14340
+#   docker compose up -d redis               # REDIS_URL, port 56379 (optional queue)
+#   docker compose --profile replicas up -d postgres postgres-replica          # DB_READ_REPLICAS=127.0.0.1:55441
+#   docker compose --profile mysql-replicas up -d mysql mysql-replica mysql-replica-init   # DB_READ_REPLICAS=127.0.0.1:33071
+# SQL Server has no replica service: readable secondaries need Always On availability groups (docs/database.md).
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: api-boilerplate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_dev_password
+      POSTGRES_DB: app
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_slot_wal_keep_size=2GB
+    ports:
+      - '127.0.0.1:55440:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d app']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres-replica:
+    image: postgres:18-alpine
+    container_name: api-boilerplate-postgres-replica
+    restart: unless-stopped
+    profiles: [replicas]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PRIMARY_USER: app
+      PRIMARY_PASSWORD: app_dev_password
+      REPLICATION_PASSWORD: replicator_dev_password
+    entrypoint: ['/bin/sh', '/replica-entrypoint.sh']
+    ports:
+      - '127.0.0.1:55441:5432'
+    volumes:
+      - pgreplicadata:/var/lib/postgresql
+      - ./docker/postgres/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d app']
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  mysql:
+    image: mysql:8.4
+    container_name: api-boilerplate-mysql
+    restart: unless-stopped
+    profiles: [mysql, mysql-replicas]
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev_password
+      MYSQL_DATABASE: app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app_dev_password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --server-id=1
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    ports:
+      - '127.0.0.1:33070:3306'
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uapp -papp_dev_password --silent']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  mysql-replica:
+    image: mysql:8.4
+    container_name: api-boilerplate-mysql-replica
+    restart: unless-stopped
+    profiles: [mysql-replicas]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev_password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --server-id=2
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --read-only=ON
+      - --relay-log=replica-relay-bin
+    ports:
+      - '127.0.0.1:33071:3306'
+    volumes:
+      - mysqlreplicadata:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -proot_dev_password --silent']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  mysql-replica-init:
+    image: mysql:8.4
+    container_name: api-boilerplate-mysql-replica-init
+    profiles: [mysql-replicas]
+    restart: 'no'
+    depends_on:
+      mysql-replica:
+        condition: service_healthy
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev_password
+      REPLICATION_PASSWORD: replicator_dev_password
+      APP_PASSWORD: app_dev_password
+    entrypoint: ['/bin/sh', '/replica-init.sh']
+    volumes:
+      - ./docker/mysql/replica-init.sh:/replica-init.sh:ro
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: api-boilerplate-mssql
+    restart: unless-stopped
+    profiles: [mssql]
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: App_dev_Passw0rd!
+    ports:
+      - '127.0.0.1:14340:1433'
+    volumes:
+      - mssqldata:/var/opt/mssql
+    healthcheck:
+      test: ['CMD-SHELL', "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'App_dev_Passw0rd!' -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # Queue for emails and texts (docs/build/queue.md). REDIS_URL=redis://:redis_dev_password@127.0.0.1:56379
+  # noeviction: a full Redis refuses new messages (they wait in the outbox table) instead of dropping queued ones.
+  redis:
+    image: redis:8-alpine
+    container_name: api-boilerplate-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - redis_dev_password
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - '127.0.0.1:56379:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH=redis_dev_password redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  redisdata:
+  pgdata:
+  pgreplicadata:
+  mysqldata:
+  mysqlreplicadata:
+  mssqldata:

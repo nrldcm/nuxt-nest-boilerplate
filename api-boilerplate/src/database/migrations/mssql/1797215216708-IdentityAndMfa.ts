@@ -1,0 +1,106 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class IdentityAndMfa1797215216708 implements MigrationInterface {
+  name = 'IdentityAndMfa1797215216708';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`CREATE TABLE "app_settings" ("key" varchar(100) NOT NULL, "value" nvarchar(MAX) NOT NULL, "updated_by_id" varchar(36), "updated_at" datetime2(3) NOT NULL CONSTRAINT "DF_8529ebb2e4305ff2ae8b4bd454a" DEFAULT getdate(), CONSTRAINT "PK_975c2db59c65c05fd9c6b63a2ab" PRIMARY KEY ("key"))`);
+    await queryRunner.query(`CREATE TABLE "notification_outbox" ("id" varchar(36) NOT NULL, "channel" nvarchar(10) NOT NULL, "template" nvarchar(50) NOT NULL, "recipient" nvarchar(320) NOT NULL, "user_id" varchar(36), "subject" nvarchar(255), "body" nvarchar(MAX), "payload" nvarchar(MAX), "status" nvarchar(10) NOT NULL, "provider" nvarchar(20), "attempts" int NOT NULL CONSTRAINT "DF_a2a6c6bb6e35f36622d3b7ca499" DEFAULT 0, "last_error" nvarchar(500), "next_attempt_at" datetime2(3), "created_at" datetime2(3) NOT NULL CONSTRAINT "DF_bab0732012c631a1b076eb8213e" DEFAULT getdate(), "sent_at" datetime2(3), CONSTRAINT "PK_83d47c7dba1da2d038749fe757e" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_notification_outbox_created_at" ON "notification_outbox" ("created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_notification_outbox_status_next" ON "notification_outbox" ("status", "next_attempt_at") `);
+    await queryRunner.query(`CREATE TABLE "user_notifications" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "category" nvarchar(10) NOT NULL, "type" nvarchar(60) NOT NULL, "severity" nvarchar(10) NOT NULL, "title" nvarchar(200) NOT NULL, "body" nvarchar(1000) NOT NULL, "details" nvarchar(MAX), "read_at" datetime2(3), "archived_at" datetime2(3), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_569622b0fd6e6ab3661de985a2b" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_user_notifications_created_at" ON "user_notifications" ("created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_user_notifications_user_created" ON "user_notifications" ("user_id", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_user_notifications_user_box" ON "user_notifications" ("user_id", "archived_at", "read_at", "created_at") `);
+    await queryRunner.query(`CREATE TABLE "user_identities" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "provider" nvarchar(20) NOT NULL, "subject" nvarchar(255) NOT NULL, "email" nvarchar(320), "email_verified" bit NOT NULL CONSTRAINT "DF_68de3494acabf21f7f9f64d5c8d" DEFAULT 0, "created_at" datetime2(3) NOT NULL, "last_used_at" datetime2(3), CONSTRAINT "PK_e23bff04e9c3e7b785e442b262c" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_user_identities_user_id" ON "user_identities" ("user_id") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_user_identities_provider_subject" ON "user_identities" ("provider", "subject") `);
+    await queryRunner.query(`CREATE TABLE "oauth_states" ("id" varchar(36) NOT NULL, "state_hash" nvarchar(64) NOT NULL, "provider" nvarchar(20) NOT NULL, "code_verifier" nvarchar(512) NOT NULL, "nonce" nvarchar(128), "redirect_uri" nvarchar(1024) NOT NULL, "intent" nvarchar(10) NOT NULL, "user_id" varchar(36), "expires_at" datetime2(3) NOT NULL, "used_at" datetime2(3), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_c9df6e4203e8ca042bfe5bd00ec" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_oauth_states_expires_at" ON "oauth_states" ("expires_at") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_oauth_states_state_hash" ON "oauth_states" ("state_hash") `);
+    await queryRunner.query(`CREATE TABLE "password_reset_tokens" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "token_hash" nvarchar(64) NOT NULL, "expires_at" datetime2(3) NOT NULL, "used_at" datetime2(3), "requested_ip" nvarchar(64), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_d16bebd73e844c48bca50ff8d3d" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_password_reset_tokens_expires_at" ON "password_reset_tokens" ("expires_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_password_reset_tokens_user_id" ON "password_reset_tokens" ("user_id") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_password_reset_tokens_hash" ON "password_reset_tokens" ("token_hash") `);
+    await queryRunner.query(`CREATE TABLE "email_verification_tokens" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "token_hash" nvarchar(64) NOT NULL, "expires_at" datetime2(3) NOT NULL, "used_at" datetime2(3), "requested_ip" nvarchar(64), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_417a095bbed21c2369a6a01ab9a" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_email_verification_tokens_expires_at" ON "email_verification_tokens" ("expires_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_email_verification_tokens_user_id" ON "email_verification_tokens" ("user_id") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_email_verification_tokens_hash" ON "email_verification_tokens" ("token_hash") `);
+    await queryRunner.query(`CREATE TABLE "account_recovery_requests" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "status" nvarchar(10) NOT NULL, "reason" nvarchar(1000) NOT NULL, "requested_ip" nvarchar(64), "decided_by_id" varchar(36), "decided_at" datetime2(3), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_e07c1b0b9b146b55c0bd9fbec54" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_account_recovery_requests_status_created" ON "account_recovery_requests" ("status", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_account_recovery_requests_user_id" ON "account_recovery_requests" ("user_id") `);
+    await queryRunner.query(`CREATE TABLE "otp_challenges" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "session_id" varchar(36), "purpose" nvarchar(20) NOT NULL, "context" nvarchar(20), "channel" nvarchar(10) NOT NULL, "destination_hash" nvarchar(64) NOT NULL, "code_hash" nvarchar(64) NOT NULL, "attempts" int NOT NULL CONSTRAINT "DF_b9e7875cad1f05802656248ee0d" DEFAULT 0, "max_attempts" int NOT NULL CONSTRAINT "DF_bb1ca4c6828f452dd24e7a0aa9c" DEFAULT 5, "sent_count" int NOT NULL CONSTRAINT "DF_b7c0aad90c0fd9a000e3b5dd564" DEFAULT 1, "last_sent_at" datetime2(3) NOT NULL, "expires_at" datetime2(3) NOT NULL, "consumed_at" datetime2(3), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_c34f21df6c8aa51229715452068" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_otp_challenges_expires_at" ON "otp_challenges" ("expires_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_otp_challenges_destination_created" ON "otp_challenges" ("destination_hash", "created_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_otp_challenges_session" ON "otp_challenges" ("session_id") `);
+    await queryRunner.query(`CREATE INDEX "ix_otp_challenges_user_purpose" ON "otp_challenges" ("user_id", "purpose", "created_at") `);
+    await queryRunner.query(`CREATE TABLE "mfa_sessions" ("id" varchar(36) NOT NULL, "token_hash" nvarchar(64) NOT NULL, "user_id" varchar(36) NOT NULL, "kind" nvarchar(10) NOT NULL, "context" nvarchar(20), "device_id_hash" nvarchar(64), "ip" nvarchar(64), "user_agent" nvarchar(255), "first_factor" nvarchar(20) NOT NULL CONSTRAINT "DF_e8eefeb10d71d2c3587d01d9b9c" DEFAULT 'password', "attempts" int NOT NULL CONSTRAINT "DF_76a3a6cdad197de2433242df7d3" DEFAULT 0, "expires_at" datetime2(3) NOT NULL, "completed_at" datetime2(3), "created_at" datetime2(3) NOT NULL, CONSTRAINT "PK_92960e7082b97be11574af398ba" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_mfa_sessions_expires_at" ON "mfa_sessions" ("expires_at") `);
+    await queryRunner.query(`CREATE INDEX "ix_mfa_sessions_user_id" ON "mfa_sessions" ("user_id") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_mfa_sessions_token_hash" ON "mfa_sessions" ("token_hash") `);
+    await queryRunner.query(`CREATE TABLE "user_devices" ("id" varchar(36) NOT NULL, "user_id" varchar(36) NOT NULL, "device_id_hash" nvarchar(64) NOT NULL, "label" nvarchar(120) NOT NULL, "last_ip" nvarchar(64), "first_seen_at" datetime2(3) NOT NULL, "last_seen_at" datetime2(3) NOT NULL, "trusted_until" datetime2(3), "revoked_at" datetime2(3), CONSTRAINT "PK_c9e7e648903a9e537347aba4371" PRIMARY KEY ("id"))`);
+    await queryRunner.query(`CREATE INDEX "ix_user_devices_user_last_seen" ON "user_devices" ("user_id", "last_seen_at") `);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_user_devices_user_device" ON "user_devices" ("user_id", "device_id_hash") `);
+    await queryRunner.query(`CREATE TABLE "user_security_settings" ("user_id" varchar(36) NOT NULL, "mfa_preferences" nvarchar(MAX), "notification_preferences" nvarchar(MAX), "new_device_alerts" bit NOT NULL CONSTRAINT "DF_73e055f288b1c96f27590435dd2" DEFAULT 1, "updated_at" datetime2(3) NOT NULL CONSTRAINT "DF_8cf27c2cbd1bfff5e3be58c3baa" DEFAULT getdate(), CONSTRAINT "PK_a4779655335893e2e7bbc942f68" PRIMARY KEY ("user_id"))`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "phone" nvarchar(20)`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "phone_verified_at" datetime2(3)`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "email_verified_at" datetime2(3) CONSTRAINT "DF_1e2e1b3a75767d03de45e477363" DEFAULT getdate()`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "signup_source" nvarchar(20) NOT NULL CONSTRAINT "DF_d3e1484d4988daae937b2c33d4d" DEFAULT 'admin'`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "approved_by_id" varchar(36)`);
+    await queryRunner.query(`ALTER TABLE "users" ADD "approved_at" datetime2(3)`);
+    await queryRunner.query(`UPDATE "users" SET "email_verified_at" = "created_at"`);
+    await queryRunner.query(`ALTER TABLE "users" ALTER COLUMN "password_hash" nvarchar(255)`);
+    await queryRunner.query(`CREATE UNIQUE INDEX "uq_users_phone" ON "users" ("phone") WHERE [phone] IS NOT NULL`);
+  }
+
+  async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP INDEX "uq_users_phone" ON "users"`);
+    await queryRunner.query(`ALTER TABLE "users" ALTER COLUMN "password_hash" nvarchar(255) NOT NULL`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "approved_at"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "approved_by_id"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT "DF_d3e1484d4988daae937b2c33d4d"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "signup_source"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT "DF_1e2e1b3a75767d03de45e477363"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "email_verified_at"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "phone_verified_at"`);
+    await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "phone"`);
+    await queryRunner.query(`DROP TABLE "user_security_settings"`);
+    await queryRunner.query(`DROP INDEX "uq_user_devices_user_device" ON "user_devices"`);
+    await queryRunner.query(`DROP INDEX "ix_user_devices_user_last_seen" ON "user_devices"`);
+    await queryRunner.query(`DROP TABLE "user_devices"`);
+    await queryRunner.query(`DROP INDEX "uq_mfa_sessions_token_hash" ON "mfa_sessions"`);
+    await queryRunner.query(`DROP INDEX "ix_mfa_sessions_user_id" ON "mfa_sessions"`);
+    await queryRunner.query(`DROP INDEX "ix_mfa_sessions_expires_at" ON "mfa_sessions"`);
+    await queryRunner.query(`DROP TABLE "mfa_sessions"`);
+    await queryRunner.query(`DROP INDEX "ix_otp_challenges_user_purpose" ON "otp_challenges"`);
+    await queryRunner.query(`DROP INDEX "ix_otp_challenges_session" ON "otp_challenges"`);
+    await queryRunner.query(`DROP INDEX "ix_otp_challenges_destination_created" ON "otp_challenges"`);
+    await queryRunner.query(`DROP INDEX "ix_otp_challenges_expires_at" ON "otp_challenges"`);
+    await queryRunner.query(`DROP TABLE "otp_challenges"`);
+    await queryRunner.query(`DROP INDEX "ix_account_recovery_requests_user_id" ON "account_recovery_requests"`);
+    await queryRunner.query(`DROP INDEX "ix_account_recovery_requests_status_created" ON "account_recovery_requests"`);
+    await queryRunner.query(`DROP TABLE "account_recovery_requests"`);
+    await queryRunner.query(`DROP INDEX "uq_email_verification_tokens_hash" ON "email_verification_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_email_verification_tokens_user_id" ON "email_verification_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_email_verification_tokens_expires_at" ON "email_verification_tokens"`);
+    await queryRunner.query(`DROP TABLE "email_verification_tokens"`);
+    await queryRunner.query(`DROP INDEX "uq_password_reset_tokens_hash" ON "password_reset_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_password_reset_tokens_user_id" ON "password_reset_tokens"`);
+    await queryRunner.query(`DROP INDEX "ix_password_reset_tokens_expires_at" ON "password_reset_tokens"`);
+    await queryRunner.query(`DROP TABLE "password_reset_tokens"`);
+    await queryRunner.query(`DROP INDEX "uq_oauth_states_state_hash" ON "oauth_states"`);
+    await queryRunner.query(`DROP INDEX "ix_oauth_states_expires_at" ON "oauth_states"`);
+    await queryRunner.query(`DROP TABLE "oauth_states"`);
+    await queryRunner.query(`DROP INDEX "uq_user_identities_provider_subject" ON "user_identities"`);
+    await queryRunner.query(`DROP INDEX "ix_user_identities_user_id" ON "user_identities"`);
+    await queryRunner.query(`DROP TABLE "user_identities"`);
+    await queryRunner.query(`DROP INDEX "ix_user_notifications_user_box" ON "user_notifications"`);
+    await queryRunner.query(`DROP INDEX "ix_user_notifications_user_created" ON "user_notifications"`);
+    await queryRunner.query(`DROP INDEX "ix_user_notifications_created_at" ON "user_notifications"`);
+    await queryRunner.query(`DROP TABLE "user_notifications"`);
+    await queryRunner.query(`DROP INDEX "ix_notification_outbox_status_next" ON "notification_outbox"`);
+    await queryRunner.query(`DROP INDEX "ix_notification_outbox_created_at" ON "notification_outbox"`);
+    await queryRunner.query(`DROP TABLE "notification_outbox"`);
+    await queryRunner.query(`DROP TABLE "app_settings"`);
+  }
+}

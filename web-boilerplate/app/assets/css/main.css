@@ -1,0 +1,63 @@
+@import "tailwindcss" theme(static);
+@import "@nuxt/ui";
+
+@theme static {
+  --font-sans: 'Public Sans', sans-serif;
+
+  --color-green-50: #EFFDF5;
+  --color-green-100: #D9FBE8;
+  --color-green-200: #B3F5D1;
+  --color-green-300: #75EDAE;
+  --color-green-400: #00DC82;
+  --color-green-500: #00C16A;
+  --color-green-600: #00A155;
+  --color-green-700: #007F45;
+  --color-green-800: #016538;
+  --color-green-900: #0A5331;
+  --color-green-950: #052E16;
+}
+
+/* Loading states: a thin bar over content that is being refreshed, and calm placeholders for people who ask for less motion. */
+.refresh-bar {
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--ui-primary) 15%, transparent);
+}
+
+.refresh-bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  animation: refresh-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes refresh-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-bar::after {
+    width: 100%;
+    opacity: 0.55;
+    animation: none;
+  }
+
+  .animate-pulse {
+    animation: none;
+  }
+}
+
+/* Browsers paint saved logins yellow; keep our own field colors, border and focus ring. */
+input:autofill {
+  -webkit-text-fill-color: var(--ui-text-highlighted);
+  caret-color: var(--ui-text-highlighted);
+  filter: none;
+  box-shadow: inset 0 0 0 1px var(--ui-border-accented), inset 0 0 0 100px var(--ui-bg);
+}
+
+input:autofill:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-primary), inset 0 0 0 100px var(--ui-bg);
+}

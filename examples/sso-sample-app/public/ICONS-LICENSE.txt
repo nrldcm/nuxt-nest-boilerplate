@@ -1,0 +1,3 @@
+Icons (public/icons.svg) are from Lucide (https://lucide.dev), ISC License, copyright Lucide Contributors
+(https://github.com/lucide-icons/lucide/blob/main/LICENSE). They are the same icons the dashboard uses, copied from the
+@iconify-json/lucide package into one SVG sprite (one <symbol> per icon).
